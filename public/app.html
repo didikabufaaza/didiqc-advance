@@ -2396,6 +2396,111 @@ AMAN</div><div class="zone-item"><div class="zone-dot zone-kritis"></div> KRITIS
 AMAN</div><div class="zone-item"><div class="zone-dot zone-kritis"></div> KRITIS</div><div class="zone-item"><div class="zone-dot zone-bahaya"></div> BAHAYA</div></div>
 </div>
 </div>
+<!-- ===================== WESTGARD POWER FUNCTION GRAPH ===================== -->
+<div class="card" id="opsPowerFunctionCard" style="margin-top:16px">
+  <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+    <div>
+      <h3 style="margin:0"><i class="fas fa-wave-square"></i> Westgard Power Function Graph (Kurva Daya Deteksi QC)</h3>
+      <div style="font-size:.8rem;color:var(--text-secondary)">Probabilitas Penolakan vs Systematic Error (ΔSE dalam SD) berdasarkan distribusi Normal N(ΔSE, 1), jumlah kontrol (N), dan aturan Westgard</div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn btn-danger btn-sm" onclick="pdfPowerFunctionReport()"><i class="fas fa-file-pdf"></i> Ekspor Laporan PDF</button>
+    </div>
+  </div>
+  <div class="card-body">
+    <!-- Kontrol Parameter & Desain QC -->
+    <div style="background:var(--bg-secondary);padding:12px 14px;border-radius:10px;border:1px solid var(--border);margin-bottom:14px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end">
+        <div>
+          <label style="font-size:.78rem;font-weight:700;display:block;margin-bottom:4px">Parameter &amp; Alat (dari OPSpecs):</label>
+          <select id="pfParamSelect" class="form-control" onchange="onPfParamChange()" style="width:100%;padding:6px 8px;font-size:.85rem"></select>
+        </div>
+        <div>
+          <label style="font-size:.78rem;font-weight:700;display:block;margin-bottom:4px">Jumlah Kontrol / Run (N):</label>
+          <select id="pfNControls" class="form-control" onchange="refreshPowerFunctionAnalysis()" style="width:100%;padding:6px 8px;font-size:.85rem">
+            <option value="1">N = 1 (1 level/run)</option>
+            <option value="2" selected>N = 2 (2 level/run)</option>
+            <option value="3">N = 3 (3 level/run)</option>
+            <option value="4">N = 4 (4 kontrol/run)</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:.78rem;font-weight:700;display:block;margin-bottom:4px">Target Ped (%):</label>
+          <input type="number" id="pfTargetPed" class="form-control" value="90" min="50" max="99" step="1" onchange="refreshPowerFunctionAnalysis()" style="width:100%;padding:6px 8px;font-size:.85rem">
+        </div>
+        <div>
+          <label style="font-size:.78rem;font-weight:700;display:block;margin-bottom:4px">Target Maks. Pfr (%):</label>
+          <input type="number" id="pfTargetPfr" class="form-control" value="5" min="0.5" max="20" step="0.5" onchange="refreshPowerFunctionAnalysis()" style="width:100%;padding:6px 8px;font-size:.85rem">
+        </div>
+      </div>
+      <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border)">
+        <div style="font-size:.78rem;font-weight:700;margin-bottom:6px;color:var(--text-secondary)">Pilih Kurva Aturan Westgard yang Ditampilkan:</div>
+        <div id="pfRuleCheckboxes" style="display:flex;flex-wrap:wrap;gap:8px;font-size:.8rem"></div>
+      </div>
+    </div>
+
+    <!-- Peringatan Validitas / Kecukupan Data -->
+    <div id="pfWarningBox" style="display:none;margin-bottom:14px"></div>
+
+    <!-- Konten Utama Power Function (disembunyikan jika data tidak mencukupi) -->
+    <div id="pfMainContent">
+      <!-- KPI Strip -->
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px">
+        <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px;text-align:center">
+          <div style="font-size:.72rem;color:#1e40af;font-weight:700;text-transform:uppercase">Sigma Metric (σ)</div>
+          <div style="font-size:1.35rem;font-weight:800;color:#1e3a8a" id="pfKpiSigma">-</div>
+          <div style="font-size:.7rem;color:#3b82f6" id="pfKpiCvBias">CV: - | Bias: - | TEa: -</div>
+        </div>
+        <div style="background:#faf5ff;border:1px solid #e9d5ff;border-radius:8px;padding:10px;text-align:center">
+          <div style="font-size:.72rem;color:#6b21a8;font-weight:700;text-transform:uppercase">Critical Systematic Error</div>
+          <div style="font-size:1.35rem;font-weight:800;color:#581c87" id="pfKpiSec">-</div>
+          <div style="font-size:.7rem;color:#9333ea">ΔSEcrit = σ - 1.65 (SD)</div>
+        </div>
+        <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px;text-align:center">
+          <div style="font-size:.72rem;color:#166534;font-weight:700;text-transform:uppercase">Desain &amp; Data QC</div>
+          <div style="font-size:1.35rem;font-weight:800;color:#14532d" id="pfKpiDesign">-</div>
+          <div style="font-size:.7rem;color:#16a34a" id="pfKpiNqc">Jumlah pengukuran QC: -</div>
+        </div>
+        <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px;text-align:center">
+          <div style="font-size:.72rem;color:#92400e;font-weight:700;text-transform:uppercase">Rekomendasi Aturan QC</div>
+          <div style="font-size:1.05rem;font-weight:800;color:#78350f;margin-top:4px" id="pfKpiRecRule">-</div>
+          <div style="font-size:.7rem;color:#d97706" id="pfKpiRecPedPfr">Ped: - | Pfr: -</div>
+        </div>
+      </div>
+
+      <!-- Grafik Interaktif Power Function -->
+      <div class="chart-box" style="margin-bottom:16px">
+        <div style="position:relative;height:380px;width:100%">
+          <canvas id="chartPowerFunction"></canvas>
+        </div>
+      </div>
+
+      <!-- Tabel Perbandingan Ped & Pfr Setiap Aturan QC -->
+      <div style="margin-bottom:16px">
+        <h4 style="margin:0 0 8px;font-size:.95rem"><i class="fas fa-table"></i> Tabel Perbandingan Ped &amp; Pfr Aturan Westgard (N = <span id="pfTableNLabel">2</span>, ΔSEcrit = <span id="pfTableSecLabel">-</span> SD)</h4>
+        <div class="table-wrap" id="pfComparisonTableWrap"></div>
+      </div>
+
+      <!-- Interpretasi Ilmiah Otomatis -->
+      <div id="pfInterpretationBox" style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px"></div>
+
+      <!-- Dokumentasi Rumus & Asumsi Statistik -->
+      <details style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:10px 14px;font-size:.82rem">
+        <summary style="cursor:pointer;font-weight:700;color:#0369a1"><i class="fas fa-book-open"></i> Dokumentasi Rumus, Asumsi Statistik &amp; Validasi Model (Westgard / CLSI C24)</summary>
+        <div style="margin-top:8px;line-height:1.6;color:#1e293b">
+          <ul style="margin:0 0 0 18px;padding:0">
+            <li><strong>Asumsi Distribusi:</strong> Pengukuran kontrol mutu diasumsikan independen dan berdistribusi Normal <code>Z ~ N(ΔSE, 1)</code>, dengan ΔSE adalah pergeseran sistematik dalam satuan SD.</li>
+            <li><strong>Aturan Tunggal (1-ks):</strong> <code>P(ΔSE, N) = 1 - [Φ(k - ΔSE) - Φ(-k - ΔSE)]^N</code>, di mana Φ adalah fungsi distribusi kumulatif Normal Standar.</li>
+            <li><strong>Aturan Streak (2-2s, 4-1s, 10x):</strong> Dihitung menggunakan rantai Markov eksak untuk <code>m</code> titik berurutan pada sisi yang sama dari mean melebihi <code>±k SD</code> pada jendela <code>max(m, N)</code>.</li>
+            <li><strong>Aturan Range (R-4s):</strong> Sensitif terhadap random error dan invarian terhadap systematic error (ΔSE). Untuk <code>N=2</code>, <code>P = 2·Φ(-4/√2) ≈ 0.47%</code>; untuk <code>N≥3</code> dihitung dengan integrasi numerik distribusi range Normal.</li>
+            <li><strong>Multirule (1-3s/2-2s/R-4s, dll.):</strong> Memperhitungkan irisan (overlap) eksak antara <code>1-3s</code>, <code>2-2s</code>, dan <code>R-4s</code> dalam 1 run serta kombinasi dengan aturan lintas-run (<code>4-1s</code>, <code>10x</code>).</li>
+            <li><strong>Evaluasi Ped &amp; Pfr:</strong> <code>Pfr</code> dievaluasi pada <code>ΔSE = 0 SD</code> (target umum ≤ 5%). <code>Ped</code> dievaluasi pada <code>ΔSEcrit = max(0, Sigma - 1.65)</code> (target umum ≥ 90%).</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </div>
+</div>
 <div class="card"><div class="card-header"><h3>Tabel Specs</h3></div><div class="card-body"><div class="table-wrap" id="opsTableWrap"></div></div></div>
 <div class="card"><div class="card-header"><h3>Analisis Detail</h3></div><div class="card-body"
 id="opsAnalisisDetail"></div></div>
@@ -5179,7 +5284,9 @@ if(G('grafKopContainer')){G('grafKopContainer').style.display='none';G('grafKopC
          if(G('opsTableWrap'))G('opsTableWrap').innerHTML='';
          if(G('opsAnalisisDetail'))G('opsAnalisisDetail').innerHTML='';
          if(G('opsKesimpulan'))G('opsKesimpulan').innerHTML='';
-         ['chartOPSpecs','chartCritError'].forEach(function(id){destroyChart(id);});
+         if(G('pfComparisonTableWrap'))G('pfComparisonTableWrap').innerHTML='';
+         if(G('pfInterpretationBox'))G('pfInterpretationBox').innerHTML='';
+         ['opspecs','criterror','powerfunction'].forEach(function(id){destroyChart(id);});
          break;
        case 'validasi':var vtb=G('valTableBody'); if(vtb) vtb.innerHTML='';var vbb=G('valBulkBar'); if(vbb)
 vbb.style.display='none';
@@ -7064,8 +7171,8 @@ function printTabulasi(){QA('.page').forEach(function(p){p.classList.remove('pri
 function pdfTabulasi(){sl('PDF...');html2canvas(G('tabulasiResult'),{scale:2,useCORS:true}).then(function(c){hl(
 );var pdf=new jspdf.jsPDF('l','mm','a4');var w=pdf.internal.pageSize.getWidth()-20,h=c.height*w/c.width,pH=pdf.internal.pageSize.getHeight()-20;if(h<=pH)pdf.addImage(c.toDataURL('image/png'),'PNG',10,10,w,h);else{var rem=h,sY=0;while(rem>0){var sH=Math.min(pH,rem);var sc=document.createElement('canvas');sc.width=c.width;sc.height=sH*c.width/w;sc.getContext('2d').drawImage(c,0,sY,c.width,sc.height,0,0,sc.width,sc.height);if(sY>0)pdf.addPage();pdf.addImage(sc.toDataURL('image/png'),'PNG',10,10,w,sH);sY+=sc.height;rem-=sH;}}pdf.save('tabulasi_'+new Date().getTime()+'.pdf');}).catch(function(e){hl();toast('Error: '+(e.message||e||'Terjadikesalahan'),'error');});}
 function screenshotTabulasi(){sl('SS...');html2canvas(G('tabulasiResult'),{scale:2,useCORS:true}).then(function(c){hl();var l=document.createElement('a');l.download='tabulasi_'+new Date().getTime()+'.png';l.href=c.toDataURL();l.click();toast('Tersimpan','success');}).catch(function(e){hl();toast('Error: '+(e.message||e||'Terjadi kesalahan'),'error');});}
-function loadOPSpecs(){if(!CU||!CU.username){toast('Sesi belumaktif','warning');return;}var opsPids=[];QA('.ops-param-chk:checked').forEach(function(cb){opsPids.push(cb.value);});if(!opsPids.length){toast('Pilih minimal 1 parameter','warning');return;}sl('Analisis...');google.script.run.withSuccessHandler(function(r){hl();if(!r||!r.ok){toast(r?r.msg:'Gagal','error');return;}G('opspecsResult').style.display='';G('opspecsKopContainer')
-.innerHTML=buildKopHTML(r.kop,true)+'<h3 style="text-align:center;margin:14px 0;font-weight:800">ANALISISOPSPECS</h3>';renderOPSpecsChart(r.data);renderCritErrorChart(r.data);renderOPSpecsTable(r.data);renderOPSpecsKesimpulan(r.data);showExportBtns('opspecs');if(r.opsAnalisisDetail){var ad=G('opsAnalisisDetail');if(ad)ad.innerHTML=r.opsAnalisisDetail.join('<br>');}if(r.opsCriticalErrorData){renderCriticalErrorAnalysis(r.opsCriticalErrorData);}if(r.opsKesimpulan){var kc=G('opsKesimpulan');if(kc)kc.innerHTML='<pre style="white-space:pre-wrap;font-family:Inter,sans-serif;font-size:.85rem;line-height:1.7;margin:0">'+escH(r.opsKesimpulan)+'</pre>';}}).withFailureHandler(function(e){hl();toast('Error: '+(e.message||e||'Terjadikesalahan'),'error');}).getOPSpecsData(getActiveUsername(),getActiveRole(),{bidang:G('opsBidangFilter').value||null,paramID:(opsPids.length===1?opsPids[0]:null),paramIDs:opsPids,startDate:G('opsStartDate').value||null,endDate:G('opsEndDate').value||null});}
+function loadOPSpecs(){if(!CU||!CU.username){toast('Sesi belumaktif','warning');return;}var opsPids=[];QA('.ops-param-chk:checked').forEach(function(cb){opsPids.push(cb.value);});if(!opsPids.length){toast('Pilih minimal 1 parameter','warning');return;}sl('Analisis...');google.script.run.withSuccessHandler(function(r){hl();if(!r||!r.ok){toast(r?r.msg:'Gagal','error');return;}lastOpsData=r.data||[];lastOpsKop=r.kop||null;G('opspecsResult').style.display='';G('opspecsKopContainer')
+.innerHTML=buildKopHTML(r.kop,true)+'<h3 style="text-align:center;margin:14px 0;font-weight:800">ANALISISOPSPECS</h3>';renderOPSpecsChart(r.data);renderCritErrorChart(r.data);renderOPSpecsTable(r.data);renderOPSpecsKesimpulan(r.data);showExportBtns('opspecs');if(r.opsAnalisisDetail){var ad=G('opsAnalisisDetail');if(ad)ad.innerHTML=r.opsAnalisisDetail.join('<br>');}if(r.opsCriticalErrorData){renderCriticalErrorAnalysis(r.opsCriticalErrorData);}if(r.opsKesimpulan){var kc=G('opsKesimpulan');if(kc)kc.innerHTML='<pre style="white-space:pre-wrap;font-family:Inter,sans-serif;font-size:.85rem;line-height:1.7;margin:0">'+escH(r.opsKesimpulan)+'</pre>';}initPowerFunctionSection(r.data);}).withFailureHandler(function(e){hl();toast('Error: '+(e.message||e||'Terjadikesalahan'),'error');}).getOPSpecsData(getActiveUsername(),getActiveRole(),{bidang:G('opsBidangFilter').value||null,paramID:(opsPids.length===1?opsPids[0]:null),paramIDs:opsPids,startDate:G('opsStartDate').value||null,endDate:G('opsEndDate').value||null});}
 function renderOPSpecsChart(data){destroyChart('opspecs');if(!data||!data.length)return;var pts=data.map(function(d){return{x:d.tea?d.cv/d.tea:0,y:d.tea?d.bias/d.tea:0,label:d.parameter,sigma:d.sigma};});var l13=[],l12=[],lmr=[];for(var cx=0;cx<=1;cx+=0.02){l13.push({x:cx,y:Math.max(0,1-3*cx)});l12.push({x:cx,y:Math.max(0,1-2*cx)});lmr.push({x:cx,y:Math.max(0,1-1.65*cx)});}chartInstances.opspecs=new Chart(G('chartOPSpecs').getContext('2d'),{type:'scatter',data:{datasets:[{label:'Parameter',data:pts,backgroundColor:pts.map(function(p){return sigmaColor(p.sigma);}),pointRadius:8},{label:'1-3s',data:l13,type:'line',borderColor:'#ef4444',borderWidth:2,pointRadius:0,fill:false,borderDash:[8,4]
 },{label:'1-2s',data:l12,type:'line',borderColor:'#f59e0b',borderWidth:2,pointRadius:0,fill:false,borderDash:[5,5]
 },{label:'Multi-rule',data:lmr,type:'line',borderColor:'#047857',borderWidth:2,pointRadius:0,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{tooltip:{callbacks:{label:function(c){var p=c.raw;return p.label?(p.label+' (σ='+(p.sigma||'-')+')'):'';}
@@ -7079,6 +7186,409 @@ function printOPSpecs(){QA('.page').forEach(function(p){p.classList.remove('prin
 function pdfOPSpecs(){sl('PDF...');html2canvas(G('opspecsResult'),{scale:2,useCORS:true}).then(function(c){hl(
 );var pdf=new jspdf.jsPDF('p','mm','a4');var w=pdf.internal.pageSize.getWidth()-20,h=c.height*w/c.width,pH=pdf.internal.pageSize.getHeight()-20;if(h<=pH)pdf.addImage(c.toDataURL('image/png'),'PNG',10,10,w,h);else{var rem=h,sY=0;while(rem>0){var sH=Math.min(pH,rem);var sc=document.createElement('canvas');sc.width=c.width;sc.height=sH*c.width/w;sc.getContext('2d').drawImage(c,0,sY,c.width,sc.height,0,0,sc.width,sc.height);if(sY>0)pdf.addPage();pdf.addImage(sc.toDataURL('image/png'),'PNG',10,10,w,sH);sY+=sc.height;rem-=sH;}}pdf.save('opspecs_'+new Date().getTime()+'.pdf');}).catch(function(e){hl();toast('Error: '+(e.message||e||'Terjadikesalahan'),'error');});}
 function screenshotOPSpecs(){sl('SS...');html2canvas(G('opspecsResult'),{scale:2,useCORS:true}).then(function(c){hl();var l=document.createElement('a');l.download='opspecs_'+new Date().getTime()+'.png';l.href=c.toDataURL();l.click();toast('Tersimpan','success');}).catch(function(e){hl();toast('Error: '+(e.message||e||'Terjadi kesalahan'),'error');});}
+
+// ============================================================
+// WESTGARD POWER FUNCTION GRAPH & ANALYSIS (ANALISIS OPSPECS)
+// ============================================================
+var lastOpsData = [];
+var lastOpsKop = null;
+var lastPowerFunctionData = null;
+
+var PF_RULE_DEFAULTS = {
+  '1-3s': true,
+  '1-2.5s': false,
+  '1-2s': true,
+  '2-2s': true,
+  'R-4s': true,
+  '4-1s': true,
+  '10x': false,
+  '1-3s/2-2s/R-4s': true,
+  '1-3s/2-2s/R-4s/4-1s': true,
+  '1-3s/2-2s/R-4s/4-1s/10x': true
+};
+
+function initPowerFunctionSection(data){
+  var sel = G('pfParamSelect');
+  var ruleBox = G('pfRuleCheckboxes');
+  if(!sel) return;
+
+  if(ruleBox && !ruleBox.dataset.initialized){
+    var ruleOrder = [
+      { id: '1-3s', label: '1-3s', color: '#ef4444' },
+      { id: '1-2.5s', label: '1-2.5s', color: '#f97316' },
+      { id: '1-2s', label: '1-2s (Warning)', color: '#f59e0b' },
+      { id: '2-2s', label: '2-2s', color: '#8b5cf6' },
+      { id: 'R-4s', label: 'R-4s', color: '#ec4899' },
+      { id: '4-1s', label: '4-1s', color: '#06b6d4' },
+      { id: '10x', label: '10x', color: '#6366f1' },
+      { id: '1-3s/2-2s/R-4s', label: '1-3s/2-2s/R-4s', color: '#10b981' },
+      { id: '1-3s/2-2s/R-4s/4-1s', label: '1-3s/2-2s/R-4s/4-1s', color: '#2563eb' },
+      { id: '1-3s/2-2s/R-4s/4-1s/10x', label: 'Full Multirule (10x)', color: '#1e293b' }
+    ];
+    var rHtml = '';
+    ruleOrder.forEach(function(r){
+      var chk = PF_RULE_DEFAULTS[r.id] ? 'checked' : '';
+      rHtml += '<label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;background:#fff;padding:4px 8px;border-radius:6px;border:1px solid var(--border)">' +
+        '<input type="checkbox" class="pf-rule-chk" value="' + escH(r.id) + '" ' + chk + ' onchange="renderPowerFunctionChartFromCache()">' +
+        '<span style="width:10px;height:10px;border-radius:50%;background:' + r.color + ';display:inline-block"></span>' +
+        '<span>' + escH(r.label) + '</span>' +
+      '</label>';
+    });
+    ruleBox.innerHTML = rHtml;
+    ruleBox.dataset.initialized = '1';
+  }
+
+  if(!data || !data.length){
+    sel.innerHTML = '<option value="">Tidak ada data parameter</option>';
+    showPfWarning('Data OPSpecs kosong atau belum mencukupi untuk menghitung Westgard Power Function Graph.', true);
+    return;
+  }
+
+  var html = '';
+  data.forEach(function(d, idx){
+    var sigTxt = (d.sigma !== null && d.sigma !== undefined) ? (' | σ=' + Number(d.sigma).toFixed(2)) : '';
+    html += '<option value="' + idx + '">' + escH(d.parameter) + ' — ' + escH(d.namaAlat || '-') + sigTxt + '</option>';
+  });
+  sel.innerHTML = html;
+  sel.value = '0';
+  onPfParamChange();
+}
+
+function onPfParamChange(){
+  var sel = G('pfParamSelect');
+  if(!sel || !lastOpsData || !lastOpsData.length) return;
+  var idx = parseInt(sel.value, 10) || 0;
+  var item = lastOpsData[idx];
+  if(!item) return;
+
+  var nCtrlEl = G('pfNControls');
+  if(nCtrlEl && item.levelCount){
+    var lc = Math.max(1, Math.min(4, parseInt(item.levelCount, 10) || 2));
+    nCtrlEl.value = String(lc);
+  }
+  refreshPowerFunctionAnalysis();
+}
+
+function showPfWarning(msg, hideMain){
+  var wb = G('pfWarningBox');
+  var mc = G('pfMainContent');
+  if(wb){
+    wb.style.display = '';
+    wb.innerHTML = '<div style="padding:12px 14px;border-radius:8px;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;font-size:.85rem">' +
+      '<i class="fas fa-exclamation-triangle"></i> <strong>Perhatian Validitas Data:</strong> ' + escH(msg) +
+    '</div>';
+  }
+  if(mc && hideMain){
+    mc.style.display = 'none';
+    destroyChart('powerfunction');
+  }
+}
+
+function refreshPowerFunctionAnalysis(){
+  var sel = G('pfParamSelect');
+  if(!sel || !lastOpsData || !lastOpsData.length) return;
+  var idx = parseInt(sel.value, 10) || 0;
+  var item = lastOpsData[idx];
+  if(!item){
+    showPfWarning('Parameter tidak ditemukan.', true);
+    return;
+  }
+
+  var nControls = parseInt(G('pfNControls') ? G('pfNControls').value : '2', 10) || 2;
+  var targetPed = parseFloat(G('pfTargetPed') ? G('pfTargetPed').value : '90') || 90;
+  var targetPfr = parseFloat(G('pfTargetPfr') ? G('pfTargetPfr').value : '5') || 5;
+
+  var payload = {
+    parameter: item.parameter,
+    namaAlat: item.namaAlat,
+    cv: item.cv,
+    bias: item.bias,
+    tea: item.tea,
+    sigma: item.sigma,
+    sec: item.sec,
+    nControls: nControls,
+    nQC: item.nQC,
+    targetPed: targetPed,
+    targetPfr: targetPfr
+  };
+
+  google.script.run
+    .withSuccessHandler(function(res){
+      if(!res || !res.ok || !res.dataSufficient){
+        showPfWarning((res && res.msg) || 'Data belum mencukupi untuk menghitung Power Function Graph yang valid.', true);
+        return;
+      }
+      lastPowerFunctionData = res;
+      var wb = G('pfWarningBox');
+      var mc = G('pfMainContent');
+      if(mc) mc.style.display = '';
+      if(wb){
+        if(res.warnings && res.warnings.length){
+          wb.style.display = '';
+          wb.innerHTML = '<div style="padding:10px 14px;border-radius:8px;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;font-size:.83rem">' +
+            '<strong><i class="fas fa-exclamation-circle"></i> Catatan Statistik:</strong><ul style="margin:4px 0 0 18px">' +
+            res.warnings.map(function(w){ return '<li>' + escH(w) + '</li>'; }).join('') +
+            '</ul></div>';
+        } else {
+          wb.style.display = 'none';
+          wb.innerHTML = '';
+        }
+      }
+
+      var m = res.meta;
+      if(G('pfKpiSigma')) G('pfKpiSigma').textContent = m.sigma.toFixed(2) + ' σ';
+      if(G('pfKpiCvBias')) G('pfKpiCvBias').textContent = 'CV: ' + m.cv + '% | Bias: ' + m.bias + '% | TEa: ' + m.tea + '%';
+      if(G('pfKpiSec')) G('pfKpiSec').textContent = m.sec.toFixed(2) + ' SD';
+      if(G('pfKpiDesign')) G('pfKpiDesign').textContent = 'N = ' + m.nControls + ' / run';
+      if(G('pfKpiNqc')) G('pfKpiNqc').textContent = 'Jumlah pengukuran QC: ' + (m.nQC !== null ? m.nQC + ' data' : '-');
+      if(G('pfTableNLabel')) G('pfTableNLabel').textContent = m.nControls;
+      if(G('pfTableSecLabel')) G('pfTableSecLabel').textContent = m.sec.toFixed(2);
+
+      var recRow = (res.comparisonTable || []).find(function(r){ return r.isRecommended; }) || (res.comparisonTable || []).find(function(r){ return r.isActiveSigmaRule; });
+      if(recRow){
+        if(G('pfKpiRecRule')) G('pfKpiRecRule').textContent = recRow.label;
+        if(G('pfKpiRecPedPfr')) G('pfKpiRecPedPfr').textContent = 'Ped: ' + recRow.ped.toFixed(1) + '% | Pfr: ' + recRow.pfr.toFixed(2) + '%';
+      }
+
+      renderPowerFunctionChart(res);
+      renderPowerFunctionTable(res);
+      renderPowerFunctionInterpretation(res);
+    })
+    .withFailureHandler(function(err){
+      showPfWarning('Gagal menghitung Power Function: ' + (err.message || err), true);
+    })
+    .getWestgardPowerAnalysis(payload);
+}
+
+function renderPowerFunctionChartFromCache(){
+  if(lastPowerFunctionData) renderPowerFunctionChart(lastPowerFunctionData);
+}
+
+function renderPowerFunctionChart(res){
+  destroyChart('powerfunction');
+  var canvas = G('chartPowerFunction');
+  if(!canvas || !res || !res.curves) return;
+
+  var selectedIds = [];
+  QA('.pf-rule-chk:checked').forEach(function(cb){ selectedIds.push(cb.value); });
+  if(!selectedIds.length) selectedIds = ['1-3s', '1-3s/2-2s/R-4s', '1-3s/2-2s/R-4s/4-1s/10x'];
+
+  var m = res.meta;
+  var datasets = [];
+  selectedIds.forEach(function(id){
+    var c = res.curves[id];
+    if(!c) return;
+    var isRec = (id === m.recommendedRuleKey);
+    datasets.push({
+      label: c.label + (isRec ? ' ★' : ''),
+      data: c.points,
+      borderColor: c.color,
+      backgroundColor: c.color,
+      borderWidth: isRec ? 3.2 : 2,
+      borderDash: c.dash || [],
+      pointRadius: 0,
+      pointHoverRadius: 5,
+      tension: 0.25,
+      fill: false
+    });
+  });
+
+  var annotations = {
+    targetPedLine: {
+      type: 'line',
+      yMin: m.targetPed,
+      yMax: m.targetPed,
+      borderColor: '#16a34a',
+      borderWidth: 2,
+      borderDash: [6, 4],
+      label: {
+        display: true,
+        content: 'Target Ped ' + m.targetPed + '%',
+        position: 'start',
+        backgroundColor: 'rgba(22,163,74,0.85)',
+        color: '#fff',
+        font: { size: 10, weight: 'bold' }
+      }
+    },
+    targetPfrLine: {
+      type: 'line',
+      yMin: m.targetPfr,
+      yMax: m.targetPfr,
+      borderColor: '#dc2626',
+      borderWidth: 1.5,
+      borderDash: [4, 4],
+      label: {
+        display: true,
+        content: 'Batas Pfr ' + m.targetPfr + '%',
+        position: 'end',
+        backgroundColor: 'rgba(220,38,38,0.85)',
+        color: '#fff',
+        font: { size: 10, weight: 'bold' }
+      }
+    }
+  };
+
+  if(m.evalSE >= 0){
+    annotations.secLine = {
+      type: 'line',
+      xMin: m.evalSE,
+      xMax: m.evalSE,
+      borderColor: '#7c3aed',
+      borderWidth: 2,
+      borderDash: [5, 5],
+      label: {
+        display: true,
+        content: 'ΔSEcrit = ' + m.sec.toFixed(2) + ' SD (σ = ' + m.sigma.toFixed(2) + ')',
+        position: 'center',
+        backgroundColor: 'rgba(124,58,237,0.9)',
+        color: '#fff',
+        font: { size: 10, weight: 'bold' }
+      }
+    };
+  }
+
+  var maxX = res.seGrid && res.seGrid.length ? res.seGrid[res.seGrid.length - 1] : 5;
+
+  chartInstances.powerfunction = new Chart(canvas.getContext('2d'), {
+    type: 'line',
+    data: { datasets: datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'nearest', intersect: false, axis: 'x' },
+      plugins: {
+        legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 10, font: { size: 11 } } },
+        title: {
+          display: true,
+          text: 'Westgard Power Function Graph — ' + m.parameter + ' (' + m.namaAlat + ') | N = ' + m.nControls + ' kontrol/run',
+          font: { size: 13, weight: 'bold' }
+        },
+        tooltip: {
+          callbacks: {
+            title: function(items){
+              return items.length ? ('Systematic Error (ΔSE) = ' + Number(items[0].parsed.x).toFixed(1) + ' SD') : '';
+            },
+            label: function(ctx){
+              return ctx.dataset.label + ': ' + Number(ctx.parsed.y).toFixed(2) + '%';
+            }
+          }
+        },
+        annotation: { annotations: annotations }
+      },
+      scales: {
+        x: {
+          type: 'linear',
+          min: 0,
+          max: maxX,
+          title: { display: true, text: 'Systematic Error (ΔSE) dalam satuan SD', font: { weight: 'bold' } },
+          grid: { color: 'rgba(148,163,184,0.2)' }
+        },
+        y: {
+          min: 0,
+          max: 100,
+          title: { display: true, text: 'Probability of Rejection (%)', font: { weight: 'bold' } },
+          grid: { color: 'rgba(148,163,184,0.2)' },
+          ticks: { callback: function(v){ return v + '%'; } }
+        }
+      }
+    }
+  });
+}
+
+function renderPowerFunctionTable(res){
+  var wrap = G('pfComparisonTableWrap');
+  if(!wrap || !res || !res.comparisonTable) return;
+  var m = res.meta;
+  var html = '<table><thead><tr>' +
+    '<th>Aturan Westgard</th><th>Tipe</th><th>Pfr (%) @ SE=0<br><small>(Target ≤ ' + m.targetPfr + '%)</small></th>' +
+    '<th>Ped (%) @ ΔSEcrit<br><small>(Target ≥ ' + m.targetPed + '%)</small></th>' +
+    '<th>SE saat Ped = ' + m.targetPed + '%</th><th>Status Kriteria</th>' +
+    '</tr></thead><tbody>';
+
+  res.comparisonTable.forEach(function(r){
+    var pfrBadge = r.meetsPfrTarget
+      ? '<span class="badge badge-success">' + r.pfr.toFixed(2) + '%</span>'
+      : '<span class="badge badge-danger">' + r.pfr.toFixed(2) + '%</span>';
+    var pedBadge = r.meetsPedTarget
+      ? '<span class="badge badge-success">' + r.ped.toFixed(1) + '%</span>'
+      : (r.ped >= 50 ? '<span class="badge badge-warning">' + r.ped.toFixed(1) + '%</span>' : '<span class="badge badge-danger">' + r.ped.toFixed(1) + '%</span>');
+
+    var statusHtml = r.meetsBoth
+      ? '<span class="badge badge-success"><i class="fas fa-check"></i> Memenuhi</span>'
+      : (!r.meetsPfrTarget ? '<span class="badge badge-danger">Pfr Terlalu Tinggi</span>' : '<span class="badge badge-warning">Ped &lt; ' + m.targetPed + '%</span>');
+
+    if(r.isRecommended) statusHtml += ' <span class="badge badge-info">Rekomendasi</span>';
+    else if(r.isActiveSigmaRule) statusHtml += ' <span class="badge badge-secondary">Aktif (σ)</span>';
+
+    html += '<tr' + (r.isRecommended ? ' style="background:#f0fdf4"' : '') + '>' +
+      '<td><strong>' + escH(r.label) + '</strong><br><small style="color:var(--text-secondary)">' + escH(r.description) + '</small></td>' +
+      '<td>' + escH(r.type) + '</td>' +
+      '<td style="text-align:center">' + pfrBadge + '</td>' +
+      '<td style="text-align:center">' + pedBadge + '</td>' +
+      '<td style="text-align:center">' + (r.seAtTargetPed !== null ? (r.seAtTargetPed.toFixed(2) + ' SD') : '<small style="color:#64748b">Invarian SE</small>') + '</td>' +
+      '<td style="text-align:center">' + statusHtml + '</td>' +
+    '</tr>';
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+function renderPowerFunctionInterpretation(res){
+  var box = G('pfInterpretationBox');
+  if(!box || !res || !res.interpretation) return;
+  var ip = res.interpretation;
+  box.innerHTML = '<h4 style="margin:0 0 10px;color:var(--primary)"><i class="fas fa-microscope"></i> Interpretasi Ilmiah Otomatis (Westgard Power Function)</h4>' +
+    '<div style="display:grid;gap:8px;font-size:.85rem;line-height:1.6">' +
+      '<div><strong>1. Kemampuan Deteksi Kesalahan (Ped):</strong> ' + escH(ip.pedCapability) + '</div>' +
+      '<div><strong>2. Risiko False Rejection (Pfr):</strong> ' + escH(ip.pfrRisk) + '</div>' +
+      '<div><strong>3. Pergeseran Sistematik pada Ped ' + res.meta.targetPed + '%:</strong> ' + escH(ip.seAt90) + '</div>' +
+      '<div><strong>4. Perbandingan Antaraturan Westgard:</strong> ' + escH(ip.ruleComparison) + '</div>' +
+      '<div><strong>5. Evaluasi Kesesuaian Kriteria Penerimaan:</strong> ' + escH(ip.acceptanceEvaluation) + '</div>' +
+      '<div style="padding:10px 12px;background:#ecfdf5;border-left:4px solid #059669;border-radius:6px;color:#065f46"><strong>6. ' + escH(ip.recommendation) + '</strong></div>' +
+    '</div>';
+}
+
+function pdfPowerFunctionReport(){
+  if(!lastPowerFunctionData){
+    toast('Jalankan analisis OPSpecs terlebih dahulu', 'warning');
+    return;
+  }
+  var targetEl = G('opsPowerFunctionCard');
+  if(!targetEl){
+    pdfOPSpecs();
+    return;
+  }
+  sl('Membuat PDF Power Function...');
+  html2canvas(targetEl, { scale: 2, useCORS: true }).then(function(c){
+    hl();
+    var pdf = new jspdf.jsPDF('p', 'mm', 'a4');
+    var w = pdf.internal.pageSize.getWidth() - 20;
+    var h = c.height * w / c.width;
+    var pH = pdf.internal.pageSize.getHeight() - 20;
+    if(h <= pH){
+      pdf.addImage(c.toDataURL('image/png'), 'PNG', 10, 10, w, h);
+    } else {
+      var rem = h, sY = 0;
+      while(rem > 0){
+        var sH = Math.min(pH, rem);
+        var sc = document.createElement('canvas');
+        sc.width = c.width;
+        sc.height = sH * c.width / w;
+        sc.getContext('2d').drawImage(c, 0, sY, c.width, sc.height, 0, 0, sc.width, sc.height);
+        if(sY > 0) pdf.addPage();
+        pdf.addImage(sc.toDataURL('image/png'), 'PNG', 10, 10, w, sH);
+        sY += sc.height;
+        rem -= sH;
+      }
+    }
+    var fn = 'Westgard_Power_Function_' + (lastPowerFunctionData.meta.parameter || 'QC').replace(/\s+/g, '_') + '_' + new Date().getTime() + '.pdf';
+    pdf.save(fn);
+    toast('PDF Power Function berhasil diunduh', 'success');
+  }).catch(function(e){
+    hl();
+    toast('Error PDF: ' + (e.message || e), 'error');
+  });
+}
 function loadUsers(){if(!CU||!CU.username){toast('Sesi belumaktif','warning');return;}if(CU.role!=='superadmin')return;sl('Memuat...');google.script.run.withSuccessHandler(function(r){hl();if(!r||!r.ok)return;var users=r.data||[];var pending=users.filter(function(u){return u.status==='pending';});if(pending.length){G('pendingUsersWrap').style.display='';G('badgePendingUsers').textContent=pending.length;G('badgePendingUsers').style.display='';var ph='';pending.forEach(function(u){ph+='<div style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px"><div><strong>'+escH(u.fullName)+'</strong> ('+escH(u.username)+')</div><div style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-success btn-xs" onclick="approveUserAction(\''+u.username+'\',\'approve\')"><i class="fas fa-check"></i></button><button class="btn btn-danger btn-xs" onclick="approveUserAction(\''+u.username+'\',\'reject\')"><i class="fas fa-times"></i></button></div></div>';});G('pendingUsersList').innerHTML=ph;}else{G('pendingUsersWrap').style.display='none';G('badgePendingUsers').style.display='none';}var html='';users.forEach(function(u){var sb=u.status==='active'?'<span class="badge badge-success">Active</span>':u.status==='pending'?'<span class="badge badge-warning">Pending</span>':'<span class="badge badge-danger">'+escH(u.status)+'</span>';html+='<tr><td>'+escH(u.username)+'</td><td>'+escH(u.fullName)+'</td><td>'+escH(u.email)+'</td><td><span class="badge badge-info">'+escH(u.role)+'</span></td><td>'+sb+'</td><td>'+fmtDate(u.expiryDate)+'</td><td>'+(u.imgAnalAccess?'<i class="fas fa-check" style="color:var(--success)"></i>':'-')+'</td><td class="table-actions"><button class="btn btn-info btn-xs" onclick="openUserPwdModal(\''+u.username+'\',\''+escH(u.fullName).replace(/'/g,"\\'")+'\')" title="Kelola Password"><i class="fas fa-key"></i></button></td><td class="table-actions"><button class="btn btn-warning btn-xs" onclick="editUser(\''+u.username+'\')"><i class="fas fa-edit"></i></button> <button class="btn btn-danger btn-xs" onclick="delUser(\''+u.username+'\')"><i class="fas fa-trash"></i></button></td></tr>';});G('usersTableBody').innerHTML=html;}).withFailureHandler(function(e){hl();toast('Error: '+(e.message||e||'Terjadikesalahan'),'error');}).getUsers(CU.username,CU.role);}
 function approveUserAction(u,a){var exp='';if(a==='approve'){var d=new Date();d.setFullYear(d.getFullYear()+1);exp=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}sl('Memproses...');google.script.run.withSuccessHandler(function(r){hl();if(r.ok){toast('User '+a,'success');loadUsers();}else toast(r.msg,'error');}).withFailureHandler(function(e){hl();toast('Error: '+(e.message||e||'Terjadikesalahan'),'error');}).approveUser(u,a,CU.username,exp);}
 function openUserModal(d){G('mUserIsNew').value=d?'0':'1';G('mUserUsername').value=d?d.username:'';G('mUserUsername').disabled=!!d;G('mUserFullName').value=d?d.fullName:'';G('mUserEmail').value=d?d.email:'';G('mUserPassword').value='';G('mUserRole').value=d?d.role:'user';G('mUserStatus').value=d?d.status:'active';G('mUserExpiry').value=d?d.expiryDate:'';G('mUserImgAccess').checked=d?d.imgAnalAccess:false;G('modalUserTitle').textContent=d?'Edit User':'Tambah User';opM('modalUser');}

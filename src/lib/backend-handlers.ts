@@ -204,6 +204,7 @@ export const handlers: Record<string, HandlerFn> = {
   getInstrumentCompare: reports.getInstrumentCompare,
   getTabulasiData: reports.getTabulasiData,
   getOPSpecsData: reports.getOPSpecsData,
+  getWestgardPowerAnalysis: reports.getWestgardPowerAnalysis,
   computePed: reports.computePed,
   computePfr: reports.computePfr,
 

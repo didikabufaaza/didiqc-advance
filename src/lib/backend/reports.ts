@@ -28,6 +28,11 @@ import {
   filterViolationsBySigma,
   categorizeWestgardError,
 } from "@/lib/backend/westgard";
+import {
+  calcRuleRejectionProb,
+  getRecommendedRuleKeyBySigma,
+  computePowerFunctionAnalysis,
+} from "@/lib/backend/westgard-power";
 import { computeQCStats } from "@/lib/backend/calculations";
 import { fetchInputQCRows } from "@/lib/backend/qc-helpers";
 import { getGraphData } from "@/lib/backend/graph";
@@ -75,29 +80,32 @@ export function estimateErrorPer100(sigma: number | null | undefined): number {
 }
 
 // ============================================================
-// computePed — port 1:1 dari code.gs (line 3098)
+// computePed — Probabilitas Error Detection (Ped %) tervalidasi
+// Menggunakan Westgard Power Function pada ΔSEcrit = max(0, σ - 1.65)
+// untuk aturan aktif sesuai Sigma Metric dan jumlah kontrol N.
 // ============================================================
-export function computePed(sigma: number | null | undefined): number {
-  if (sigma === null || sigma === undefined || isNaN(sigma)) return 10.0;
-  if (sigma >= 6) return 99.9;
-  if (sigma >= 5) return 99.0;
-  if (sigma >= 4) return 90.0;
-  if (sigma >= 3) return 70.0;
-  if (sigma >= 2) return 40.0;
-  return 10.0;
+export function computePed(
+  sigma: number | null | undefined,
+  nControls: number = 2
+): number {
+  if (sigma === null || sigma === undefined || isNaN(sigma)) return 0;
+  const ruleKey = getRecommendedRuleKeyBySigma(sigma);
+  const evalSE = Math.max(0, sigma - 1.65);
+  return Math.round(calcRuleRejectionProb(ruleKey, evalSE, nControls) * 1000) / 10;
 }
 
 // ============================================================
-// computePfr — port 1:1 dari code.gs (line 3100)
+// computePfr — Probabilitas False Rejection (Pfr %) tervalidasi
+// Menggunakan Westgard Power Function pada ΔSE = 0
+// untuk aturan aktif sesuai Sigma Metric dan jumlah kontrol N.
 // ============================================================
-export function computePfr(sigma: number | null | undefined): number {
-  if (sigma === null || sigma === undefined || isNaN(sigma)) return 10.0;
-  if (sigma >= 6) return 0.1;
-  if (sigma >= 5) return 0.5;
-  if (sigma >= 4) return 1.0;
-  if (sigma >= 3) return 2.0;
-  if (sigma >= 2) return 5.0;
-  return 10.0;
+export function computePfr(
+  sigma: number | null | undefined,
+  nControls: number = 2
+): number {
+  if (sigma === null || sigma === undefined || isNaN(sigma)) return 0;
+  const ruleKey = getRecommendedRuleKeyBySigma(sigma);
+  return Math.round(calcRuleRejectionProb(ruleKey, 0, nControls) * 10000) / 100;
 }
 
 // ============================================================
@@ -1916,11 +1924,13 @@ export async function getOPSpecsData(
           }
         });
         if (!smallestLevel) continue;
+        const levelCount = Object.keys(levelData).length || 2;
         const cv = levelData[smallestLevel].cv;
         const bias = levelData[smallestLevel].bias;
         const sigma: any = smallestSigma;
-        const ped = sigma ? computePed(sigma) : null;
-        const pfr = sigma ? computePfr(sigma) : null;
+        const ped = sigma !== null && sigma !== undefined ? computePed(sigma, levelCount) : null;
+        const pfr = sigma !== null && sigma !== undefined ? computePfr(sigma, levelCount) : null;
+        const activeRuleKey = getRecommendedRuleKeyBySigma(sigma);
         const biasAbs = Math.abs(bias);
         const sec =
           tea !== null && cv ? (tea - biasAbs) / cv - 1.65 : null;
@@ -1995,6 +2005,10 @@ export async function getOPSpecsData(
           pfr: pfr,
           sec: sec,
           rec: rec,
+          levelCount: levelCount,
+          nQC: qcs.length,
+          smallestLevel: smallestLevel,
+          activeRuleKey: activeRuleKey,
         });
       }
     }
@@ -2222,5 +2236,44 @@ export async function getOPSpecsData(
     };
   } catch (e: any) {
     return { ok: false, msg: e?.message || String(e) };
+  }
+}
+
+// ============================================================
+// getWestgardPowerAnalysis — RPC untuk Westgard Power Function Graph
+// Menggunakan data OPSpecs (TEa, CV, Bias, Sigma, N) tanpa duplikasi input.
+// ============================================================
+export async function getWestgardPowerAnalysis(
+  args: any[],
+  _session: SessionData | null
+) {
+  try {
+    const payload = args[0] || {};
+    return computePowerFunctionAnalysis({
+      parameter: String(payload.parameter || "-"),
+      namaAlat: payload.namaAlat ? String(payload.namaAlat) : "-",
+      cv: Number(payload.cv),
+      bias: Number(payload.bias),
+      tea: Number(payload.tea),
+      sigma:
+        payload.sigma !== null && payload.sigma !== undefined
+          ? Number(payload.sigma)
+          : null,
+      sec:
+        payload.sec !== null && payload.sec !== undefined
+          ? Number(payload.sec)
+          : null,
+      nControls: Number(payload.nControls || payload.levelCount || 2),
+      nQC:
+        payload.nQC !== null && payload.nQC !== undefined
+          ? Number(payload.nQC)
+          : undefined,
+      targetPed:
+        payload.targetPed !== undefined ? Number(payload.targetPed) : 90,
+      targetPfr:
+        payload.targetPfr !== undefined ? Number(payload.targetPfr) : 5,
+    });
+  } catch (e: any) {
+    return { ok: false, dataSufficient: false, msg: e?.message || String(e) };
   }
 }
